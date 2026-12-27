@@ -1,4 +1,3 @@
-
 # Cloudflare Worker Update Droptop Download Count
 
 This Cloudflare Worker updates every day the number of times Droptop Four was downloaded.
@@ -9,7 +8,11 @@ It also gets the number of downloads of the Supporter version using the Gumroad 
 
 Then it uploads the number of downloads in a mongodb atlas database using the REALM API.
 
-
 # Development
 
-To start the dev server run `npm run dev`, to simulate a cron trigger, use `curl "http://localhost:8787/__scheduled?cron=*+*+*+*+*"`.
+1. Install [`fnm`](https://github.com/schniz/fnm) and [`pnpm`](https://github.com/pnpm/pnpm) if you don't have them already
+2. `fnm install` and `fnm use` to install and activate the Node.js version in `.node-version`
+3. `pnpm install` to install all dependencies
+4. Create `.dev.vars` for the secrets
+5. `pnpm dev` to start the dev server
+6. To simulate a cron trigger, use `curl "http://localhost:8787/__scheduled?cron=*+*+*+*+*"`.
