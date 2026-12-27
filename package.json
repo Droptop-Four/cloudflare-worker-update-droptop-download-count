@@ -1,6 +1,6 @@
 {
 	"name": "update-droptop-download-count",
-	"version": "1.1.1",
+	"version": "1.2.0",
 	"engines": {
 		"node": "26.15.1"
 	},
@@ -30,7 +30,8 @@
 		"wrangler": "^4.176.0"
 	},
 	"dependencies": {
-		"realm-web": "^2.0.0",
+		"@tsndr/cloudflare-worker-jwt": "^3.1.4",
+		"mongodb": "^7.10.1",
 		"toucan-js": "^4.0.0"
 	}
 }
