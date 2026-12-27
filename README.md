@@ -6,7 +6,7 @@ It gets the number of downloads from the number of downloads of the assets of ev
 
 It also gets the number of downloads of the Supporter version using the Gumroad API.
 
-Then it uploads the number of downloads in a mongodb atlas database using the REALM API.
+Then it uploads the number of downloads in a MongoDB Atlas database using the MongoDB driver.
 
 # Development
 

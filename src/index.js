@@ -1,19 +1,11 @@
-import * as Realm from 'realm-web';
+import { MongoClient } from 'mongodb';
 import { Toucan } from 'toucan-js';
+import { authenticateGithubApp, createGithubHeaders } from './utils.js';
 
-const {
-	BSON: { ObjectId },
-} = Realm;
+const BASIC_FILE = 'Droptop_Basic_Version.rmskin';
+const UPDATE_FILE = 'Droptop_Update.rmskin';
 
-async function realmLogin(appId, apiKey) {
-	const app = new Realm.App({ id: appId });
-	const credentials = Realm.Credentials.apiKey(apiKey);
-	const user = await app.logIn(credentials);
-	console.assert(user.id === app.currentUser.id);
-	return user;
-}
-
-async function getReleasesDownloads(apiKey) {
+async function getReleasesDownloads(token) {
 	async function fetchData(url) {
 		let allReleases = [];
 		let page = 1;
@@ -22,15 +14,10 @@ async function getReleasesDownloads(apiKey) {
 		do {
 			response = await fetch(`${url}?page=${page}`, {
 				method: 'GET',
-				headers: {
-					Accept: 'application/vnd.github+json',
-					Authorization: `Bearer ${apiKey}`,
-					'X-GitHub-Api-Version': '2022-11-28',
-					'User-Agent': 'update-droptop-download-count',
-				},
+				headers: createGithubHeaders(token),
 			});
 			if (!response.ok) {
-				throw new Error(`Failed to fetch data: ${response.statusText}`);
+				throw new Error(`Failed to fetch ${url}: ${response.status}`);
 			}
 			const releases = await response.json();
 			allReleases = [...allReleases, ...releases];
@@ -51,9 +38,12 @@ async function getReleasesDownloads(apiKey) {
 	let update_downloads = 0;
 
 	for (const release of releases) {
-		if (release.assets.length >= 2) {
-			basic_downloads += release.assets[0].download_count;
-			update_downloads += release.assets[1].download_count;
+		for (const asset of release.assets) {
+			if (asset.name === BASIC_FILE) {
+				basic_downloads += asset.download_count;
+			} else if (asset.name === UPDATE_FILE) {
+				update_downloads += asset.download_count;
+			}
 		}
 	}
 
@@ -72,7 +62,7 @@ async function getSupporterDownloads(apiKey) {
 			},
 		});
 		if (!response.ok) {
-			throw new Error(`Failed to fetch data: ${response.statusText}`);
+			throw new Error(`Failed to fetch ${url}: ${response.status}`);
 		}
 		const data = await response.json();
 
@@ -85,6 +75,22 @@ async function getSupporterDownloads(apiKey) {
 	return data;
 }
 
+async function saveDownloads(env, downloads) {
+	const client = new MongoClient(env.MONGO_URI, { maxPoolSize: 1, serverSelectionTimeoutMS: 10_000 });
+
+	try {
+		await client.connect();
+
+		const result = await client.db(env.DB).collection(env.COLLECTION).updateOne({ title: 'downloads' }, { $set: downloads });
+
+		if (result.matchedCount === 0) {
+			throw new Error('Downloads document not found in the database');
+		}
+	} finally {
+		await client.close();
+	}
+}
+
 export default {
 	async scheduled(event, env, ctx) {
 		const sentry = new Toucan({
@@ -92,13 +98,11 @@ export default {
 			context: ctx,
 		});
 
-		const user = await realmLogin(env.REALM_APPID, env.REALM_APIKEY);
-		const collection = user.mongoClient('mongodb-atlas').db(env.DB).collection(env.COLLECTION);
-
 		try {
-			const { basic_downloads, update_downloads } = await getReleasesDownloads(env.GITHUB_APIKEY);
+			const token = await authenticateGithubApp(env.GITHUB_APP_ID, env.GITHUB_APP_PRIVATE_KEY, 'Droptop-Four');
+			const { basic_downloads, update_downloads } = await getReleasesDownloads(token);
 			const supporter_downloads = await getSupporterDownloads(env.GUMROAD_APIKEY);
-			await collection.updateOne({ title: 'downloads' }, { $set: { basic_downloads, update_downloads, supporter_downloads } });
+			await saveDownloads(env, { basic_downloads, update_downloads, supporter_downloads });
 			console.log('Downloads updated successfully');
 		} catch (error) {
 			sentry.captureException(error);

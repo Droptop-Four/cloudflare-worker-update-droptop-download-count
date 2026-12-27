@@ -6,7 +6,8 @@
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "update-droptop-download-count",
 	"main": "src/index.js",
-	"compatibility_date": "2024-02-23",
+	"compatibility_date": "2026-04-01",
+	"compatibility_flags": ["nodejs_compat", "nodejs_compat_populate_process_env"],
 	"observability": {
 		"enabled": true,
 	},
